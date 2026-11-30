@@ -73,6 +73,11 @@ Start the hosted demo on November 25. Use a separate URL, passphrase, and dummy 
 - Align real buttons with the illustrated gifts and highlight today's number with a 2200 K-inspired amber glow. Show all 24 boxes in both modes. The six-day demo schedules boxes 1–6.
 - **Verified locally.** Mobile Chrome displayed the artwork, highlighted the scheduled gift, opened it by tap, and kept box 24 locked in demo mode.
 
+## Local preview with real gifts
+
+- Build the local preview from `content/` to check each gift as it will appear in December. Open doors 1–6 immediately by default and all 24 with `--all`. Keep the full bookshelf visible in both modes.
+- Keep preview assets separate from the hosted sample and production bundles so the existing sample deploy continues to use dummy gifts and production follows Rome midnight.
+
 ## Stage 6 · Production handoff
 
 - Validate all 24 entries, preview the real content locally, and open song links and play media on the intended device. Keep a short setup and deployment guide in the repo.

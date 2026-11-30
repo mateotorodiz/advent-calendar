@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from advent_tools.gifts import DAY_COUNTS
+from advent_tools.gifts import SIX_DAY_COUNT
 
 
 class SmokeCheckError(ValueError):
@@ -78,7 +78,7 @@ def main() -> None:
             opened = check_demo(client, passphrase)
     except (SmokeCheckError, httpx.HTTPError) as error:
         parser.exit(1, f"Demo check failed: {error}\n")
-    print(f"Demo smoke check passed. {opened} of {DAY_COUNTS['demo']} doors open.")
+    print(f"Demo smoke check passed. {opened} of {SIX_DAY_COUNT} doors open.")
 
 
 if __name__ == "__main__":

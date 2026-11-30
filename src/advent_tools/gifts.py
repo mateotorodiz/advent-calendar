@@ -13,7 +13,9 @@ from pydantic import (
 
 MEDIA_FORMATS = {"photo": {".jpg", ".jpeg", ".png", ".webp"}, "audio": {".mp3", ".m4a", ".wav"}}
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
-DAY_COUNTS = {"demo": 6, "production": 24}
+SIX_DAY_COUNT = 6
+PRODUCTION_DAY_COUNT = 24
+BUILD_DIRECTORIES = {"demo": "preview", "sample": "demo", "production": "production"}
 
 
 class PackageError(ValueError):
@@ -44,13 +46,27 @@ class Gift(BaseModel):
         return self
 
 
-def load_gifts(content: Path, count: int) -> list[Gift]:
+def load_gifts(content: Path, count: int, *, skip_later_days: bool = False) -> list[Gift]:
+    data = (content / "gifts.json").read_bytes()
+    entries = None
     try:
-        gifts = TypeAdapter(list[Gift]).validate_json((content / "gifts.json").read_bytes())
+        adapter = TypeAdapter(list[Gift])
+        if skip_later_days:
+            entries = [
+                (index, entry) for index, entry in enumerate(TypeAdapter(list).validate_json(data))
+                if not (isinstance(entry, dict) and type(entry.get("day")) is int
+                        and count < entry["day"] <= PRODUCTION_DAY_COUNT)
+            ]
+            gifts = adapter.validate_python([entry for _, entry in entries])
+        else:
+            gifts = adapter.validate_json(data)
     except ValidationError as error:
         messages = []
         for issue in error.errors(include_input=False):
-            location = "".join(f"[{part + 1}]" if isinstance(part, int) else f".{part}" for part in issue["loc"])
+            parts = issue["loc"]
+            if entries is not None and parts and isinstance(parts[0], int):
+                parts = (entries[parts[0]][0], *parts[1:])
+            location = "".join(f"[{part + 1}]" if isinstance(part, int) else f".{part}" for part in parts)
             messages.append(f"gifts.json{location}: {issue['msg']}")
         raise PackageError("\n".join(messages)) from None
 
@@ -86,10 +102,13 @@ def media_path(content: Path, value: str, day: int, kind: str) -> Path:
     return candidate
 
 
-def package_gifts(mode: str, project: Path) -> Path:
+def package_gifts(mode: str, project: Path, *, all_days: bool = False) -> Path:
     project = project.resolve()
-    content = (Path(__file__).with_name("demo") if mode == "demo" else project / "content").resolve()
-    gifts = load_gifts(content, DAY_COUNTS[mode])
+    directory = BUILD_DIRECTORIES[mode]
+    content = (Path(__file__).with_name("demo") if mode == "sample" else project / "content").resolve()
+    six_day_preview = mode == "demo" and not all_days
+    count = SIX_DAY_COUNT if mode == "sample" or six_day_preview else PRODUCTION_DAY_COUNT
+    gifts = load_gifts(content, count, skip_later_days=six_day_preview)
     manifest = {}
     files = {}
     for gift in gifts:
@@ -104,11 +123,11 @@ def package_gifts(mode: str, project: Path) -> Path:
         manifest[str(gift.day)] = {key: value for key, value in entry.items() if value}
 
     dist = project / "dist"
-    output = dist / mode / "_gifts"
+    output = dist / directory / "_gifts"
     if output.resolve() != output:
         raise PackageError("bundle output must stay under dist without redirected directories")
     output.parent.mkdir(parents=True, exist_ok=True)
-    lock = dist / f".{mode}.build-lock"
+    lock = dist / f".{directory}.build-lock"
     try:
         with lock.open("x", encoding="utf-8"):
             pass
@@ -116,7 +135,7 @@ def package_gifts(mode: str, project: Path) -> Path:
         raise PackageError(f"a {mode} build is already in progress ({lock})") from None
 
     try:
-        with TemporaryDirectory(prefix=f".{mode}-", dir=dist) as temporary:
+        with TemporaryDirectory(prefix=f".{directory}-", dir=dist) as temporary:
             staged = Path(temporary) / "bundle"
             staged.mkdir()
             for relative, source in files.items():

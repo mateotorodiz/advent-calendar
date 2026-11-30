@@ -153,6 +153,25 @@ def test_demo_has_no_seventh_gift_and_earlier_doors_stay_open(client):
     }
 
 
+def test_local_preview_opens_only_the_packaged_doors(preview_worker):
+    url, count = preview_worker
+    with httpx.Client(base_url=url, verify=False, trust_env=False) as client:
+        assert client.get("/").status_code == 200
+        assert client.get("/api/doors/1").status_code == 401
+        assert client.get("/_gifts/manifest.json").status_code == 404
+        assert sign_in(client).status_code == 204
+        doors = client.get("/api/calendar").json()["doors"]
+        assert [(door["day"], door["releaseDate"], door["unlocked"]) for door in doors] == [
+            (day, f"2026-12-{day:02}", day <= count) for day in range(1, 25)
+        ]
+        assert client.get(f"/api/doors/{count}").json() == {
+            "day": count, "gift": {"note": f"Preview gift {count}"},
+        }
+        if count == 6:
+            assert client.get("/api/doors/7").status_code == 403
+            assert client.get("/api/doors/24/audio").status_code == 403
+
+
 @pytest.mark.parametrize(
     "path",
     ["/_gifts/manifest.json", "/%5Fgifts/manifest.json", "/_gifts%2Fmanifest.json", "/%2F_gifts/manifest.json"],

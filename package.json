@@ -6,7 +6,9 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build:web": "node src/web/build.mjs"
+    "build:web": "node src/web/build.mjs",
+    "preview": "uv run --locked python -m advent_tools demo && node src/web/build.mjs preview && wrangler dev --local --config wrangler.preview.jsonc",
+    "preview:all": "uv run --locked python -m advent_tools demo --all && node src/web/build.mjs preview && wrangler dev --local --config wrangler.preview.jsonc"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

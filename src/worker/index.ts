@@ -1,5 +1,5 @@
 import { calendar } from "./calendar";
-import { loadGift, privateHeaders, publicGift, serveMedia, type AssetBinding, type MediaKind } from "./gift-assets";
+import { loadManifest, privateHeaders, publicGift, serveMedia, type AssetBinding, type MediaKind } from "./gift-assets";
 import { hasSession, issueSession, matchesPassphrase } from "./session";
 
 export interface Env {
@@ -98,7 +98,7 @@ export function createWorker(clock: (request: Request) => Date) {
         return apiError("method_not_allowed", 405, { Allow: media ? "GET, HEAD" : method });
       }
       const schedule = env.CALENDAR_SCHEDULE;
-      if ((schedule !== "demo" && schedule !== "production") || !env.CALENDAR_PASSPHRASE ||
+      if ((schedule !== "demo" && schedule !== "preview" && schedule !== "production") || !env.CALENDAR_PASSPHRASE ||
           (env.SESSION_SIGNING_KEY?.length ?? 0) < 32 || !env.SIGN_IN_LIMITER) {
         return apiError("calendar_unavailable", 503);
       }
@@ -111,7 +111,12 @@ export function createWorker(clock: (request: Request) => Date) {
         return apiError("sign_in_required", 401);
       }
 
-      const doors = calendar(schedule, now);
+      const previewGifts = schedule === "preview" ? await loadManifest(env.ASSETS, url) : undefined;
+      const previewCount = Object.keys(previewGifts ?? {}).length;
+      if (schedule === "preview" && previewCount !== 6 && previewCount !== 24) {
+        return apiError("calendar_unavailable", 503);
+      }
+      const doors = calendar(schedule, now, previewCount);
       if (!day) {
         return Response.json({ doors }, { headers: privateHeaders });
       }
@@ -123,7 +128,8 @@ export function createWorker(clock: (request: Request) => Date) {
         return apiError("door_locked", 403);
       }
 
-      const gift = await loadGift(env.ASSETS, url, door.day);
+      const gifts = previewGifts ?? await loadManifest(env.ASSETS, url);
+      const gift = gifts?.[door.day];
       if (!gift) {
         return apiError("gift_unavailable", 503);
       }

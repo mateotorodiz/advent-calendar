@@ -16,14 +16,13 @@ const rome = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
 });
 
-export function calendar(schedule: keyof typeof schedules, now: Date) {
+export function calendar(schedule: keyof typeof schedules | "preview", now: Date, previewCount = 0) {
   const parts = Object.fromEntries(rome.formatToParts(now).map(({ type, value }) => [type, value]));
   const localDate = `${parts.year}-${parts.month}-${parts.day}`;
 
-  return schedules[schedule].map((releaseDate, index) => ({
-    day: index + 1,
-    releaseDate,
-    unlocked: releaseDate <= localDate,
-    today: releaseDate === localDate,
-  }));
+  const dates = schedules[schedule === "preview" ? "production" : schedule];
+  return dates.map((releaseDate, index) => {
+    const unlocked = schedule === "preview" ? index < previewCount : releaseDate <= localDate;
+    return { day: index + 1, releaseDate, unlocked, today: unlocked && releaseDate === localDate };
+  });
 }

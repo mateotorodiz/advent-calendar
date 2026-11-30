@@ -20,11 +20,10 @@ const mediaTypes = new Map([
 
 export const privateHeaders = { "Cache-Control": "private, no-store" };
 
-export async function loadGift(assets: AssetBinding, url: URL, day: number): Promise<Gift | undefined> {
+export async function loadManifest(assets: AssetBinding, url: URL): Promise<Record<string, Gift> | undefined> {
   const manifest = await assets.fetch(new Request(new URL("/_gifts/manifest.json", url)));
   if (manifest.status !== 200) return;
-  const gifts: Record<string, Gift> = await manifest.json();
-  return gifts[day];
+  return manifest.json();
 }
 
 export function publicGift(gift: Gift, day: number) {
