@@ -25,7 +25,7 @@ def release_worker_url(tmp_path_factory):
 @pytest.fixture(scope="session")
 def packaged_demo_worker_url(tmp_path_factory):
     project = tmp_path_factory.mktemp("demo-project")
-    bundle = package_gifts("demo", project)
+    bundle = package_gifts("sample", project)
     yield from run_worker(tmp_path_factory, assets_directory=bundle.parent)
 
 
@@ -33,16 +33,34 @@ def packaged_demo_worker_url(tmp_path_factory):
 def browser_worker_url(tmp_path_factory):
     project = Path(__file__).resolve().parents[1]
     scratch = tmp_path_factory.mktemp("web-project")
-    bundle = package_gifts("demo", scratch)
+    bundle = package_gifts("sample", scratch)
     subprocess.run(["node", str(project / "src" / "web" / "build.mjs"), "demo"],
                    cwd=scratch, check=True)
     yield from run_worker(tmp_path_factory, assets_directory=bundle.parent, https=True)
 
 
-def run_worker(tmp_path_factory, *, use_release_entry=False, assets_directory=None, https=False):
+@pytest.fixture(scope="module", params=[6, 24])
+def preview_worker(request, tmp_path_factory):
+    root = Path(__file__).resolve().parents[1]
+    project = tmp_path_factory.mktemp("preview-project")
+    content = project / "content"
+    content.mkdir()
+    (content / "gifts.json").write_text(json.dumps([
+        {"day": day, "note": f"Preview gift {day}"} for day in range(1, 25)
+    ]), encoding="utf-8")
+    bundle = package_gifts("demo", project, all_days=request.param == 24)
+    subprocess.run(["node", str(root / "src" / "web" / "build.mjs"), "preview"],
+                   cwd=project, check=True)
+    for url in run_worker(tmp_path_factory, assets_directory=bundle.parent,
+                          config_name="wrangler.preview.jsonc", https=True):
+        yield url, request.param
+
+
+def run_worker(tmp_path_factory, *, use_release_entry=False, assets_directory=None, https=False,
+               config_name="tests/fixtures/wrangler.jsonc"):
     project = Path(__file__).resolve().parents[1]
     wrangler = project / "node_modules" / "wrangler" / "bin" / "wrangler.js"
-    config = project / "tests" / "fixtures" / "wrangler.jsonc"
+    config = project / config_name
     if not wrangler.is_file():
         pytest.fail("Wrangler is missing. Run pnpm install --frozen-lockfile first.")
 

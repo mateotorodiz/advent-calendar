@@ -6,9 +6,9 @@ import sys
 import pytest
 
 
-def package(directory, mode="production"):
+def package(directory, mode="production", *flags):
     return subprocess.run(
-        [sys.executable, "-m", "advent_tools", mode], cwd=directory,
+        [sys.executable, "-m", "advent_tools", mode, *flags], cwd=directory,
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
 
@@ -124,7 +124,7 @@ def test_oversized_media_is_rejected(tmp_path, gifts):
 def test_demo_build_only_packages_committed_dummy_gifts(tmp_path, gifts):
     gifts[0]["note"] = "Private production content"
     write_gifts(tmp_path, gifts)
-    result = package(tmp_path, "demo")
+    result = package(tmp_path, "sample")
     assert result.returncode == 0, result.stderr
     output = tmp_path / "dist" / "demo" / "_gifts"
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
@@ -133,3 +133,28 @@ def test_demo_build_only_packages_committed_dummy_gifts(tmp_path, gifts):
     assert (output / "1" / "photo.png").is_file()
     assert (output / "2" / "audio.wav").is_file()
     assert not (tmp_path / "dist" / "production").exists()
+
+
+def test_local_demo_packages_real_gifts_and_resets_to_six(tmp_path, gifts):
+    gifts[-1]["audio"] = "last.wav"
+    content = write_gifts(tmp_path, gifts)
+    (content / "last.wav").write_bytes(b"fixture audio")
+    output = tmp_path / "dist" / "preview" / "_gifts"
+
+    for flags, count in [((), 6), (("--all",), 24), ((), 6)]:
+        result = package(tmp_path, "demo", *flags)
+        assert result.returncode == 0, result.stderr
+        manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        assert list(manifest) == [str(day) for day in range(1, count + 1)]
+        assert manifest["1"] == {"note": "Gift 1"}
+        assert (output / "24" / "audio.wav").exists() == (count == 24)
+
+    assert not (tmp_path / "dist" / "demo").exists()
+    assert not (tmp_path / "dist" / "production").exists()
+
+
+def test_six_day_preview_accepts_unfinished_later_gifts(tmp_path, gifts):
+    write_gifts(tmp_path, gifts[:6] + [{"day": 7}])
+
+    assert package(tmp_path, "demo").returncode == 0
+    assert package(tmp_path, "demo", "--all").returncode == 2

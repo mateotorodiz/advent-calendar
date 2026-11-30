@@ -14,15 +14,19 @@ uv run --locked pytest
 
 Pytest starts and stops a local Wrangler server with dummy assets. The tests use temporary state and run without a Cloudflare account. The [implementation plan](plans/01-advent-calendar.md) covers the demo and production stages.
 
-## Preview the calendar
+## Preview your real gifts locally
 
-```sh
-uv run --locked python -m advent_tools demo
-pnpm build:web demo
-pnpm exec wrangler dev src/worker/index.ts --local --config tests/fixtures/wrangler.jsonc --assets ./dist/demo
+Add your gifts under `content/` using the instructions below, then run these commands from PowerShell in the repository:
+
+```powershell
+pnpm.cmd preview
 ```
 
-Open the local URL Wrangler prints in a browser and use `fixture-passphrase`. This preview uses the current time. The test suite uses fixed clocks to check the demo release dates immediately.
+Open the local URL Wrangler prints (usually `http://localhost:8787`) and sign in with **`fixture-passphrase`**. Keep Wrangler running while you use the preview. All 24 boxes are visible, and doors 1–6 are open immediately. The doors show their December dates. You can run the six-door preview while you're still preparing gifts 7–24.
+
+To preview **all 24 gifts**, stop Wrangler with **Ctrl+C** and run `pnpm.cmd preview:all`. Run `pnpm.cmd preview` to go back to six. Each command rebuilds the preview with your latest edits and starts Wrangler only after the build succeeds. If the build names an invalid gift or a file over 10 MiB, fix that entry and rerun the command. Stop Wrangler before rebuilding on Windows so it releases the preview files.
+
+These commands keep your gifts on your computer in `dist/preview/`. The hosted sample uses its own folder. If you see “Too many tries,” wait one minute before signing in again.
 
 ```sh
 uv run --locked --group browser playwright install chromium
@@ -76,36 +80,59 @@ pnpm.cmd build:web production
 
 The first command validates the 24 gifts and writes `dist/production/_gifts/`. If it reports an error, fix the indicated entry or file in `content/` and run it again. The second command adds the public pages to `dist/production/`. Both commands run locally. `content/` and `dist/` are ignored by Git.
 
-Run `uv run --locked python -m advent_tools demo` to build `dist/demo/_gifts/` from the six bundled dummy gifts. The demo uses a sample image, a two-tone audio clip, and a link to [Kevin MacLeod’s recording of *Dance of the Sugar Plum Fairy*](https://commons.wikimedia.org/wiki/File:Dance_of_the_Sugar_Plum_Fairy_(ISRC_USUAN1100625).mp3).
+## Host the six-day sample demo
 
-## Host the six-day demo
+[Open the hosted demo](https://advent-calendar-demo.winter-doors-7d16ab.workers.dev/) and use **`demo-d072e724cdf8`**, unless you've reset it. This passphrase is for the sample gifts only.
 
-1. Run `pnpm exec wrangler login` and finish Cloudflare sign-in in the browser. Set up a `workers.dev` subdomain in the Workers dashboard if the account needs one.
-2. Build the public UI and bundled dummy gifts, then validate the deploy configuration.
+To publish an update to the existing demo, build the bundled sample gifts and publish them:
 
-   ```sh
-   uv run --locked python -m advent_tools demo
-   pnpm build:web demo
-   pnpm exec wrangler deploy --config wrangler.demo.jsonc --dry-run
+```powershell
+uv run --locked python -m advent_tools sample
+pnpm.cmd build:web demo
+pnpm.cmd exec wrangler deploy --config wrangler.demo.jsonc --strict
+```
+
+Wrangler reads your local files. The existing URL and passphrase carry over, and you can deploy from an uncommitted working tree. If Wrangler asks you to sign in first, run `pnpm.cmd exec wrangler login`.
+
+To reset the hosted demo passphrase, run the command below and enter a new demo-only passphrase at the prompt. Use a private browser session to verify the new passphrase at the same URL.
+
+```powershell
+pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.demo.jsonc
+```
+
+For a brand-new demo Worker, supply both secrets at first deployment using the same `--secrets-file` method described below, with the demo config and a separate ignored secrets file. To check a published demo, run `uv run --locked python -m advent_tools.demo_check <demo-origin>` or follow the [phone checklist](plans/01-advent-calendar.md#stage-5--six-day-hosted-demo).
+
+## Set the production passphrase
+
+Production needs its own Wrangler config and Worker. The examples below assume the production config is named `wrangler.production.jsonc`. That config is still pending in this checkout.
+
+1. Choose a new passphrase for the real calendar and save it in your password manager. Generate a separate session signing key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+2. Create `.dev.vars.production.json` in the repository folder. Git ignores this file. Fill in the two values locally.
+
+   ```json
+   {
+     "CALENDAR_PASSPHRASE": "replace-with-your-production-passphrase",
+     "SESSION_SIGNING_KEY": "replace-with-the-generated-hex-key"
+   }
    ```
 
-3. Create an ignored `.dev.vars.demo` file with `CALENDAR_PASSPHRASE` and `SESSION_SIGNING_KEY`. Choose a demo-only passphrase and generate the signing key from at least 32 random bytes. Deploy both as Cloudflare secrets.
+3. Build the production bundle as described above. Once the production config is ready, upload both secrets with the first production deployment:
 
-   ```sh
-   pnpm exec wrangler deploy --config wrangler.demo.jsonc --secrets-file .dev.vars.demo
+   ```powershell
+   pnpm.cmd exec wrangler deploy --config wrangler.production.jsonc --strict --secrets-file .dev.vars.production.json
    ```
 
-4. Use the HTTPS origin printed by Wrangler in `uv run --locked python -m advent_tools.demo_check <demo-origin>`. The command prompts for the passphrase and checks the published demo against the current date. Run the [phone checklist](plans/01-advent-calendar.md#stage-5--six-day-hosted-demo) through November 30.
+4. Sign in at the production URL in a private tab before sharing it. For later gift or design updates, omit `--secrets-file` to keep the existing secrets. To change just the production passphrase, run `pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.production.jsonc` and enter the replacement when prompted.
 
 ## Calendar API
 
 | Request | Behavior |
 |---|---|
 | `POST /api/session` | Send a JSON object with `passphrase`. Success sets a seven-day session cookie and returns `204`. An incorrect passphrase returns `401`. |
-| `GET /api/calendar` | Returns the `day`, `unlocked`, and `today` values for each scheduled door. |
+| `GET /api/calendar` | Returns the `day`, `releaseDate`, `unlocked`, and `today` values for each scheduled door. |
 | `GET /api/doors/:day` | Returns `{ day, gift }` for a released door. Returns `403` before release and `404` for a day outside the schedule. |
 | `GET` or `HEAD /api/doors/:day/photo` or `/audio` | Serves the selected media for a released door. Single byte ranges let the browser seek in audio. |
 
-Calendar, gift, and media routes require the session cookie. A released gift provides the protected `photo` or `audio` URL when it contains that media. The six demo doors release November 25–30. The 24 production doors release December 1–24. Each release happens at midnight in `Europe/Rome`, and earlier doors stay open.
+Calendar, gift, and media routes require the session cookie. A released gift provides the protected `photo` or `audio` URL when it contains that media. The hosted sample doors release November 25–30. The 24 production doors release December 1–24. Each scheduled release happens at midnight in `Europe/Rome`, and earlier doors stay open. The local preview makes its packaged gifts available immediately.
 
-Each deployment sets `CALENDAR_SCHEDULE` to `demo` or `production` and supplies separate `CALENDAR_PASSPHRASE` and `SESSION_SIGNING_KEY` secrets. Generate each signing key from at least 32 random bytes. A `SIGN_IN_LIMITER` binding allows five sign-in submissions per client IP per minute per Cloudflare location. Use a distinct limiter namespace for each deployment. Keep Worker-first asset routing enabled to protect the internal `/_gifts/` directory.
+The hosted sample sets `CALENDAR_SCHEDULE` to `demo`, the final calendar uses `production`, and local Wrangler uses `preview`. Each deployment supplies separate `CALENDAR_PASSPHRASE` and `SESSION_SIGNING_KEY` secrets. Generate each signing key from at least 32 random bytes. A `SIGN_IN_LIMITER` binding allows five sign-in submissions per client IP per minute per Cloudflare location. Use a distinct limiter namespace for each deployment. Keep Worker-first asset routing enabled to protect the internal `/_gifts/` directory.

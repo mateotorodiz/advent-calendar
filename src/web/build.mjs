@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [mode, ...extra] = process.argv.slice(2);
-if (!["demo", "production"].includes(mode) || extra.length) {
-  console.error("Usage: pnpm build:web <demo|production>");
+if (!["demo", "preview", "production"].includes(mode) || extra.length) {
+  console.error("Usage: pnpm build:web <demo|preview|production>");
   process.exit(2);
 }
 

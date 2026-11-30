@@ -1,0 +1,21 @@
+{
+  "name": "advent-calendar-local-preview",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": { "ip": "localhost" },
+  "assets": {
+    "directory": "dist/preview",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "CALENDAR_SCHEDULE": "preview",
+    "CALENDAR_PASSPHRASE": "fixture-passphrase",
+    "SESSION_SIGNING_KEY": "local-preview-only-signing-key-never-use-in-production"
+  },
+  "ratelimits": [
+    { "name": "SIGN_IN_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+  ]
+}

@@ -105,6 +105,19 @@ def test_production_grid_fits_small_phone(phone, browser_worker_url):
     assert phone.evaluate("innerWidth === 320 && document.documentElement.scrollWidth === innerWidth")
 
 
+def test_local_preview_shows_real_gift_dates_and_all_boxes(phone, preview_worker):
+    url, count = preview_worker
+    assert phone.goto(url).ok
+    sign_in(phone)
+    expect(phone.locator(".door")).to_have_count(24)
+    if count == 6:
+        expect(phone.get_by_role("button", name="Door 7, locked")).to_be_disabled()
+        expect(phone.get_by_role("button", name="Door 24, locked")).to_be_disabled()
+    phone.get_by_role("button", name=f"Door {count},").tap()
+    expect(phone.get_by_role("heading", name=f"December {count}", exact=True)).to_be_visible()
+    expect(phone.get_by_text(f"Preview gift {count}")).to_be_visible()
+
+
 def test_demo_shelf_shows_shuffled_boxes_and_highlights_today(phone, browser_worker_url):
     use_time(phone, "demo-shelf", "2026-11-25T23:00:00Z")
     phone.goto(browser_worker_url)
