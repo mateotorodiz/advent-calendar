@@ -56,7 +56,9 @@ Open `content/gifts.json` in a text editor. Keep exactly one entry for every day
 | `joke` | Your own joke as text |
 | `photo` | A JPEG, PNG, or WebP path such as `media/day-02.jpg` |
 | `audio` | An MP3, M4A, or WAV path such as `media/day-03.m4a` |
-| `song` | A song link beginning with `https://` |
+| `link` | An object with an `https://` URL without login credentials and a non-blank label that tells the recipient what it opens |
+
+Existing `song` entries still display as “Listen to the song.” Use either `song` or `link` for a given day.
 
 For example, you can replace the first few entries with something in this format. Keep the remaining entries in your file and fill them in too.
 
@@ -65,7 +67,7 @@ For example, you can replace the first few entries with something in this format
   { "day": 1, "note": "Your own message here" },
   { "day": 2, "photo": "media/day-02.jpg", "note": "Your own caption here" },
   { "day": 3, "audio": "media/day-03.m4a" },
-  { "day": 4, "song": "https://example.com/your-song" }
+  { "day": 4, "link": { "url": "https://example.com/recipe", "label": "A gingerbread recipe" } }
 ]
 ```
 

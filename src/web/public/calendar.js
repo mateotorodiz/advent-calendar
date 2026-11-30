@@ -120,9 +120,9 @@ function drawGift(day, gift) {
     group.append(label, audio);
     giftContent.append(group);
   }
-  if (gift.song) {
-    const link = node("a", "Listen to the song", "action");
-    link.href = gift.song;
+  if (gift.link) {
+    const link = node("a", gift.link.label, "action");
+    link.href = gift.link.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     giftContent.append(link);

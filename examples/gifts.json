@@ -2,7 +2,7 @@
   { "day": 1, "note": "" },
   { "day": 2, "note": "" },
   { "day": 3, "note": "" },
-  { "day": 4, "note": "" },
+  { "day": 4, "link": { "url": "", "label": "" } },
   { "day": 5, "note": "" },
   { "day": 6, "note": "" },
   { "day": 7, "note": "" },

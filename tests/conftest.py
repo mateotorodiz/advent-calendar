@@ -45,9 +45,9 @@ def preview_worker(request, tmp_path_factory):
     project = tmp_path_factory.mktemp("preview-project")
     content = project / "content"
     content.mkdir()
-    (content / "gifts.json").write_text(json.dumps([
-        {"day": day, "note": f"Preview gift {day}"} for day in range(1, 25)
-    ]), encoding="utf-8")
+    gifts = [{"day": day, "note": f"Preview gift {day}"} for day in range(1, 25)]
+    gifts[request.param - 1]["link"] = {"url": "https://example.com/recipe", "label": "Gingerbread recipe"}
+    (content / "gifts.json").write_text(json.dumps(gifts), encoding="utf-8")
     bundle = package_gifts("demo", project, all_days=request.param == 24)
     subprocess.run(["node", str(root / "src" / "web" / "build.mjs"), "preview"],
                    cwd=project, check=True)

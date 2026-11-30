@@ -116,6 +116,10 @@ def test_local_preview_shows_real_gift_dates_and_all_boxes(phone, preview_worker
     phone.get_by_role("button", name=f"Door {count},").tap()
     expect(phone.get_by_role("heading", name=f"December {count}", exact=True)).to_be_visible()
     expect(phone.get_by_text(f"Preview gift {count}")).to_be_visible()
+    link = phone.get_by_role("link", name="Gingerbread recipe")
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", "https://example.com/recipe")
+    expect(link).to_have_attribute("target", "_blank")
 
 
 def test_demo_shelf_shows_shuffled_boxes_and_highlights_today(phone, browser_worker_url):

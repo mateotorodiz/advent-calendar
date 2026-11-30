@@ -7,7 +7,7 @@ export type MediaKind = "photo" | "audio";
 interface Gift {
   note?: string;
   joke?: string;
-  song?: string;
+  link?: { url: string; label: string };
   photo?: string;
   audio?: string;
 }
@@ -27,9 +27,9 @@ export async function loadManifest(assets: AssetBinding, url: URL): Promise<Reco
 }
 
 export function publicGift(gift: Gift, day: number) {
-  const { note, joke, song, photo, audio } = gift;
+  const { note, joke, link, photo, audio } = gift;
   return {
-    note, joke, song,
+    note, joke, link,
     photo: photo ? `/api/doors/${day}/photo` : undefined,
     audio: audio ? `/api/doors/${day}/audio` : undefined,
   };

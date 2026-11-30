@@ -165,7 +165,11 @@ def test_local_preview_opens_only_the_packaged_doors(preview_worker):
             (day, f"2026-12-{day:02}", day <= count) for day in range(1, 25)
         ]
         assert client.get(f"/api/doors/{count}").json() == {
-            "day": count, "gift": {"note": f"Preview gift {count}"},
+            "day": count,
+            "gift": {
+                "note": f"Preview gift {count}",
+                "link": {"url": "https://example.com/recipe", "label": "Gingerbread recipe"},
+            },
         }
         if count == 6:
             assert client.get("/api/doors/7").status_code == 403

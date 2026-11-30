@@ -83,3 +83,17 @@ Start the hosted demo on November 25. Use a separate URL, passphrase, and dummy 
 - Validate all 24 entries, preview the real content locally, and open song links and play media on the intended device. Keep a short setup and deployment guide in the repo.
 - Deploy with the December schedule and a separate production passphrase. Run a smoke test before December 1 to check the passphrase and the all-locked state. Rerun the full pytest suite against the release configuration and record the results.
 - **Exit check.** All automated checks and the phone demo pass, the real calendar is reachable, and the all-locked state is verified. Share the link and passphrase with the user for delivery.
+
+## Generic HTTPS link gifts
+
+A door can contain one external link on its own or alongside a note, joke, photo, or audio. The gift author supplies a short label that tells the recipient what the link opens. The calendar displays that label as the clickable text.
+
+```json
+{ "day": 4, "link": { "url": "https://example.com/recipe", "label": "A gingerbread recipe" } }
+```
+
+1. In the Python packager, require an HTTPS URL without embedded credentials and a non-blank label. Convert existing `song` entries to the same link format with the label `Listen to the song`. Reject entries that specify both `song` and `link`.
+2. Pass the link through the existing protected door response and reuse the song link’s styling and new-tab behavior in a single renderer. Document `link` in the README and example gifts.
+3. Verify that a link-only gift packages and appears with the supplied label and URL after unlock. Cover a blank label, a non-HTTPS URL, both fields on one day, and an existing song entry.
+
+**Verified locally.** All 94 tests passed, including Chrome tests at a phone viewport. TypeScript and JavaScript checks passed.
