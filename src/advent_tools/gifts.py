@@ -11,7 +11,11 @@ from pydantic import (
 )
 
 
-MEDIA_FORMATS = {"photo": {".jpg", ".jpeg", ".png", ".webp"}, "audio": {".mp3", ".m4a", ".wav"}}
+MEDIA_FORMATS = {
+    "photo": {".jpg", ".jpeg", ".png", ".webp"},
+    "audio": {".mp3", ".m4a", ".wav"},
+    "video": {".mp4"},
+}
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 SIX_DAY_COUNT = 6
 PRODUCTION_DAY_COUNT = 24
@@ -48,13 +52,14 @@ class Gift(BaseModel):
     link: GiftLink | None = None
     photo: str | None = None
     audio: str | None = None
+    video: str | None = None
 
     @model_validator(mode="after")
     def require_content(self) -> Self:
         if self.song is not None and self.link is not None:
             raise ValueError("use either song or link for a gift")
-        if not any((self.note, self.joke, self.song, self.link, self.photo, self.audio)):
-            raise ValueError("add at least one note, joke, link, photo, or audio file")
+        if not any((self.note, self.joke, self.song, self.link, self.photo, self.audio, self.video)):
+            raise ValueError("add at least one note, joke, link, photo, audio, or video file")
         return self
 
 

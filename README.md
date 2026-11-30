@@ -56,6 +56,7 @@ Open `content/gifts.json` in a text editor. Keep exactly one entry for every day
 | `joke` | Your own joke as text |
 | `photo` | A JPEG, PNG, or WebP path such as `media/day-02.jpg` |
 | `audio` | An MP3, M4A, or WAV path such as `media/day-03.m4a` |
+| `video` | A short MP4 path such as `media/day-05.mp4` |
 | `link` | An object with an `https://` URL without login credentials and a non-blank label that tells the recipient what it opens |
 
 Existing `song` entries still display as “Listen to the song.” Use either `song` or `link` for a given day.
@@ -67,11 +68,12 @@ For example, you can replace the first few entries with something in this format
   { "day": 1, "note": "Your own message here" },
   { "day": 2, "photo": "media/day-02.jpg", "note": "Your own caption here" },
   { "day": 3, "audio": "media/day-03.m4a" },
-  { "day": 4, "link": { "url": "https://example.com/recipe", "label": "A gingerbread recipe" } }
+  { "day": 4, "link": { "url": "https://example.com/recipe", "label": "A gingerbread recipe" } },
+  { "day": 5, "video": "media/day-05.mp4" }
 ]
 ```
 
-Put each referenced photo or voice note in `content/media/`. Paths in the JSON are relative to `content/`, and each file can be up to 10 MiB. You can edit in any order. Day 1 opens on December 1 and day 24 opens on December 24, each at midnight in Italy.
+Put each referenced photo, voice note, or video in `content/media/`. Paths in the JSON are relative to `content/`, and each file can be up to 10 MiB. You can edit in any order. Day 1 opens on December 1 and day 24 opens on December 24, each at midnight in Italy.
 
 ### 3. Validate and build the production bundle
 
@@ -133,8 +135,8 @@ Production needs its own Wrangler config and Worker. The examples below assume t
 | `POST /api/session` | Send a JSON object with `passphrase`. Success sets a seven-day session cookie and returns `204`. An incorrect passphrase returns `401`. |
 | `GET /api/calendar` | Returns the `day`, `releaseDate`, `unlocked`, and `today` values for each scheduled door. |
 | `GET /api/doors/:day` | Returns `{ day, gift }` for a released door. Returns `403` before release and `404` for a day outside the schedule. |
-| `GET` or `HEAD /api/doors/:day/photo` or `/audio` | Serves the selected media for a released door. Single byte ranges let the browser seek in audio. |
+| `GET` or `HEAD` on `/api/doors/:day/photo`, `/api/doors/:day/audio`, or `/api/doors/:day/video` | Serves the selected media for a released door. Single byte ranges let the browser seek in audio and video. |
 
-Calendar, gift, and media routes require the session cookie. A released gift provides the protected `photo` or `audio` URL when it contains that media. The hosted sample doors release November 25–30. The 24 production doors release December 1–24. Each scheduled release happens at midnight in `Europe/Rome`, and earlier doors stay open. The local preview makes its packaged gifts available immediately.
+Calendar, gift, and media routes require the session cookie. A released gift provides a protected URL for each photo, audio file, or video it contains. The hosted sample doors release November 25–30. The 24 production doors release December 1–24. Each scheduled release happens at midnight in `Europe/Rome`, and earlier doors stay open. The local preview makes its packaged gifts available immediately.
 
 The hosted sample sets `CALENDAR_SCHEDULE` to `demo`, the final calendar uses `production`, and local Wrangler uses `preview`. Each deployment supplies separate `CALENDAR_PASSPHRASE` and `SESSION_SIGNING_KEY` secrets. Generate each signing key from at least 32 random bytes. A `SIGN_IN_LIMITER` binding allows five sign-in submissions per client IP per minute per Cloudflare location. Use a distinct limiter namespace for each deployment. Keep Worker-first asset routing enabled to protect the internal `/_gifts/` directory.

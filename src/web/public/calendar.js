@@ -47,11 +47,10 @@ function node(tag, text, className) {
 function clearGift() {
   giftRequest += 1;
   activeDay = null;
-  const audio = giftContent.querySelector("audio");
-  if (audio) {
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
+  for (const player of giftContent.querySelectorAll("audio, video")) {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
   }
   giftContent.replaceChildren();
   giftMessage.textContent = "";
@@ -105,19 +104,21 @@ function drawGift(day, gift) {
     });
     giftContent.append(photo);
   }
-  if (gift.audio) {
-    const group = node("div", null, "gift-audio");
-    const label = node("p", "Voice note");
-    label.id = "voice-note-label";
-    const audio = node("audio");
-    audio.controls = true;
-    audio.preload = "metadata";
-    audio.setAttribute("aria-labelledby", label.id);
-    audio.src = gift.audio;
-    audio.addEventListener("error", () => {
-      audio.replaceWith(node("p", "The voice note couldn’t load."));
+  for (const [kind, title] of [["audio", "Voice note"], ["video", "Video"]]) {
+    if (!gift[kind]) continue;
+    const group = node("div", null, "gift-player");
+    const label = node("p", title);
+    label.id = `gift-${kind}-label`;
+    const player = node(kind);
+    player.controls = true;
+    player.preload = "metadata";
+    if (kind === "video") player.playsInline = true;
+    player.setAttribute("aria-labelledby", label.id);
+    player.addEventListener("error", () => {
+      player.replaceWith(node("p", `The ${title.toLowerCase()} couldn’t load.`));
     });
-    group.append(label, audio);
+    player.src = gift[kind];
+    group.append(label, player);
     giftContent.append(group);
   }
   if (gift.link) {

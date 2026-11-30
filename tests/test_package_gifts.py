@@ -44,6 +44,7 @@ def gifts():
         ({"audio": "../outside.wav"}, "inside the content folder"),
         ({"photo": "C:\\outside.jpg"}, "inside the content folder"),
         ({"photo": "data.svg"}, "format"),
+        ({"video": "media/clip.mov"}, "format"),
         ({"day": "1"}, "integer"),
     ],
 )
@@ -146,9 +147,10 @@ def test_demo_build_only_packages_committed_dummy_gifts(tmp_path, gifts):
 
 
 def test_local_demo_packages_real_gifts_and_resets_to_six(tmp_path, gifts):
-    gifts[-1]["audio"] = "last.wav"
+    gifts[-1] = {"day": 24, "video": "media/last.MP4"}
     content = write_gifts(tmp_path, gifts)
-    (content / "last.wav").write_bytes(b"fixture audio")
+    (content / "media").mkdir()
+    (content / "media" / "last.MP4").write_bytes(b"fixture video")
     output = tmp_path / "dist" / "preview" / "_gifts"
 
     for flags, count in [((), 6), (("--all",), 24), ((), 6)]:
@@ -157,7 +159,11 @@ def test_local_demo_packages_real_gifts_and_resets_to_six(tmp_path, gifts):
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         assert list(manifest) == [str(day) for day in range(1, count + 1)]
         assert manifest["1"] == {"note": "Gift 1"}
-        assert (output / "24" / "audio.wav").exists() == (count == 24)
+        if count == 24:
+            assert manifest["24"] == {"video": "video.mp4"}
+            assert (output / "24" / "video.mp4").read_bytes() == b"fixture video"
+        else:
+            assert not (output / "24").exists()
 
     assert not (tmp_path / "dist" / "demo").exists()
     assert not (tmp_path / "dist" / "production").exists()

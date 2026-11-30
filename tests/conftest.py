@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -45,8 +46,13 @@ def preview_worker(request, tmp_path_factory):
     project = tmp_path_factory.mktemp("preview-project")
     content = project / "content"
     content.mkdir()
+    media = content / "media"
+    media.mkdir()
+    clip = root / "tests" / "fixtures" / "test-clip.mp4"
+    shutil.copyfile(clip, media / clip.name)
     gifts = [{"day": day, "note": f"Preview gift {day}"} for day in range(1, 25)]
     gifts[request.param - 1]["link"] = {"url": "https://example.com/recipe", "label": "Gingerbread recipe"}
+    gifts[request.param - 1]["video"] = f"media/{clip.name}"
     (content / "gifts.json").write_text(json.dumps(gifts), encoding="utf-8")
     bundle = package_gifts("demo", project, all_days=request.param == 24)
     subprocess.run(["node", str(root / "src" / "web" / "build.mjs"), "preview"],

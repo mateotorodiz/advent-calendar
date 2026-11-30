@@ -88,7 +88,7 @@ export function createWorker(clock: (request: Request) => Date) {
         return env.ASSETS.fetch(new Request(url, request));
       }
 
-      const day = /^\/api\/doors\/([1-9]\d?)(?:\/(photo|audio))?$/.exec(path);
+      const day = /^\/api\/doors\/([1-9]\d?)(?:\/(photo|audio|video))?$/.exec(path);
       if (path !== "/api/session" && path !== "/api/calendar" && !day) {
         return apiError("not_found", 404);
       }

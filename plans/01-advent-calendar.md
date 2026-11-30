@@ -97,3 +97,9 @@ A door can contain one external link on its own or alongside a note, joke, photo
 3. Verify that a link-only gift packages and appears with the supplied label and URL after unlock. Cover a blank label, a non-HTTPS URL, both fields on one day, and an existing song entry.
 
 **Verified locally.** All 94 tests passed, including Chrome tests at a phone viewport. TypeScript and JavaScript checks passed.
+
+## MP4 video gifts
+
+Add an optional `video` path such as `media/clip.mp4`. Reuse the existing media validation, 10 MiB file limit, protected delivery, and byte-range support. Share the native player setup with voice notes and play video inline on phones. Verify packaging, access, and playback in the local preview.
+
+**Verified locally.** All 95 tests passed, including protected MP4 delivery and playback in Chrome at a phone viewport. TypeScript and JavaScript checks passed.
