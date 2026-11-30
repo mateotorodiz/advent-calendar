@@ -106,9 +106,9 @@ pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.demo.jso
 
 For a brand-new demo Worker, supply both secrets at first deployment using the same `--secrets-file` method described below, with the demo config and a separate ignored secrets file. To check a published demo, run `uv run --locked python -m advent_tools.demo_check <demo-origin>` or follow the [phone checklist](plans/01-advent-calendar.md#stage-5--six-day-hosted-demo).
 
-## Set the production passphrase
+## Launch the production calendar
 
-Production needs its own Wrangler config and Worker. The examples below assume the production config is named `wrangler.production.jsonc`. That config is still pending in this checkout.
+The [production config](wrangler.production.jsonc) publishes to a separate Worker named `advent-calendar`. Keep the same Worker name and Cloudflare account for each update so the recipient's URL stays the same.
 
 1. Choose a new passphrase for the real calendar and save it in your password manager. Generate a separate session signing key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 2. Create `.dev.vars.production.json` in the repository folder. Git ignores this file. Fill in the two values locally.
@@ -120,13 +120,27 @@ Production needs its own Wrangler config and Worker. The examples below assume t
    }
    ```
 
-3. Build the production bundle as described above. Once the production config is ready, upload both secrets with the first production deployment:
+3. Build the production bundle as described above. If Wrangler asks you to sign in, run `pnpm.cmd exec wrangler login`. Upload both secrets with the first production deployment:
 
    ```powershell
    pnpm.cmd exec wrangler deploy --config wrangler.production.jsonc --strict --secrets-file .dev.vars.production.json
    ```
 
-4. Sign in at the production URL in a private tab before sharing it. For later gift or design updates, omit `--secrets-file` to keep the existing secrets. To change just the production passphrase, run `pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.production.jsonc` and enter the replacement when prompted.
+4. Open the production URL printed by Wrangler in a private tab, preferably on a phone. Confirm an incorrect passphrase is rejected and the correct one shows all 24 doors. On November 30 before midnight in Rome, all 24 should be locked. Door 1 opens at midnight on December 1. You can close the terminal once the deployment succeeds.
+
+### Update gifts after launch
+
+Use a short note for each gift you are still preparing. Before that door opens, replace the note or add the new content in `content/gifts.json` and put any new files in `content/media/`. Run each command in order and continue only if it succeeds.
+
+```powershell
+uv run --locked python -m advent_tools production
+pnpm.cmd build:web production
+pnpm.cmd exec wrangler deploy --config wrangler.production.jsonc --strict
+```
+
+The recipient can use the same link and passphrase. A gift already open on her screen can be refreshed by reopening the door or reloading the page. Gift updates preserve active sessions when the signing key stays the same. Sessions expire seven days after sign-in.
+
+To change the production passphrase, run `pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.production.jsonc` and enter the replacement when prompted. It applies to future sign-ins. Existing sessions remain valid until their normal expiry while the signing key stays the same.
 
 ## Calendar API
 
