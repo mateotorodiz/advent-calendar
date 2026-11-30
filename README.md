@@ -56,7 +56,10 @@ Open `content/gifts.json` in a text editor. Keep exactly one entry for every day
 | `joke` | Your own joke as text |
 | `photo` | A JPEG, PNG, or WebP path such as `media/day-02.jpg` |
 | `audio` | An MP3, M4A, or WAV path such as `media/day-03.m4a` |
-| `song` | A song link beginning with `https://` |
+| `video` | A short MP4 path such as `media/day-05.mp4` |
+| `link` | An object with an `https://` URL without login credentials and a non-blank label that tells the recipient what it opens |
+
+Existing `song` entries still display as “Listen to the song.” Use either `song` or `link` for a given day.
 
 For example, you can replace the first few entries with something in this format. Keep the remaining entries in your file and fill them in too.
 
@@ -65,11 +68,12 @@ For example, you can replace the first few entries with something in this format
   { "day": 1, "note": "Your own message here" },
   { "day": 2, "photo": "media/day-02.jpg", "note": "Your own caption here" },
   { "day": 3, "audio": "media/day-03.m4a" },
-  { "day": 4, "song": "https://example.com/your-song" }
+  { "day": 4, "link": { "url": "https://example.com/recipe", "label": "A gingerbread recipe" } },
+  { "day": 5, "video": "media/day-05.mp4" }
 ]
 ```
 
-Put each referenced photo or voice note in `content/media/`. Paths in the JSON are relative to `content/`, and each file can be up to 10 MiB. You can edit in any order. Day 1 opens on December 1 and day 24 opens on December 24, each at midnight in Italy.
+Put each referenced photo, voice note, or video in `content/media/`. Paths in the JSON are relative to `content/`, and each file can be up to 10 MiB. You can edit in any order. Day 1 opens on December 1 and day 24 opens on December 24, each at midnight in Italy.
 
 ### 3. Validate and build the production bundle
 
@@ -102,9 +106,9 @@ pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.demo.jso
 
 For a brand-new demo Worker, supply both secrets at first deployment using the same `--secrets-file` method described below, with the demo config and a separate ignored secrets file. To check a published demo, run `uv run --locked python -m advent_tools.demo_check <demo-origin>` or follow the [phone checklist](plans/01-advent-calendar.md#stage-5--six-day-hosted-demo).
 
-## Set the production passphrase
+## Launch the production calendar
 
-Production needs its own Wrangler config and Worker. The examples below assume the production config is named `wrangler.production.jsonc`. That config is still pending in this checkout.
+The [production config](wrangler.production.jsonc) publishes to a separate Worker named `advent-calendar`. Keep the same Worker name and Cloudflare account for each update so the recipient's URL stays the same.
 
 1. Choose a new passphrase for the real calendar and save it in your password manager. Generate a separate session signing key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 2. Create `.dev.vars.production.json` in the repository folder. Git ignores this file. Fill in the two values locally.
@@ -116,13 +120,27 @@ Production needs its own Wrangler config and Worker. The examples below assume t
    }
    ```
 
-3. Build the production bundle as described above. Once the production config is ready, upload both secrets with the first production deployment:
+3. Build the production bundle as described above. If Wrangler asks you to sign in, run `pnpm.cmd exec wrangler login`. Upload both secrets with the first production deployment:
 
    ```powershell
    pnpm.cmd exec wrangler deploy --config wrangler.production.jsonc --strict --secrets-file .dev.vars.production.json
    ```
 
-4. Sign in at the production URL in a private tab before sharing it. For later gift or design updates, omit `--secrets-file` to keep the existing secrets. To change just the production passphrase, run `pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.production.jsonc` and enter the replacement when prompted.
+4. Open the production URL printed by Wrangler in a private tab, preferably on a phone. Confirm an incorrect passphrase is rejected and the correct one shows all 24 doors. On November 30 before midnight in Rome, all 24 should be locked. Door 1 opens at midnight on December 1. You can close the terminal once the deployment succeeds.
+
+### Update gifts after launch
+
+Use a short note for each gift you are still preparing. Before that door opens, replace the note or add the new content in `content/gifts.json` and put any new files in `content/media/`. Run each command in order and continue only if it succeeds.
+
+```powershell
+uv run --locked python -m advent_tools production
+pnpm.cmd build:web production
+pnpm.cmd exec wrangler deploy --config wrangler.production.jsonc --strict
+```
+
+The recipient can use the same link and passphrase. A gift already open on her screen can be refreshed by reopening the door or reloading the page. Gift updates preserve active sessions when the signing key stays the same. Sessions expire seven days after sign-in.
+
+To change the production passphrase, run `pnpm.cmd exec wrangler secret put CALENDAR_PASSPHRASE --config wrangler.production.jsonc` and enter the replacement when prompted. It applies to future sign-ins. Existing sessions remain valid until their normal expiry while the signing key stays the same.
 
 ## Calendar API
 
@@ -131,8 +149,8 @@ Production needs its own Wrangler config and Worker. The examples below assume t
 | `POST /api/session` | Send a JSON object with `passphrase`. Success sets a seven-day session cookie and returns `204`. An incorrect passphrase returns `401`. |
 | `GET /api/calendar` | Returns the `day`, `releaseDate`, `unlocked`, and `today` values for each scheduled door. |
 | `GET /api/doors/:day` | Returns `{ day, gift }` for a released door. Returns `403` before release and `404` for a day outside the schedule. |
-| `GET` or `HEAD /api/doors/:day/photo` or `/audio` | Serves the selected media for a released door. Single byte ranges let the browser seek in audio. |
+| `GET` or `HEAD` on `/api/doors/:day/photo`, `/api/doors/:day/audio`, or `/api/doors/:day/video` | Serves the selected media for a released door. Single byte ranges let the browser seek in audio and video. |
 
-Calendar, gift, and media routes require the session cookie. A released gift provides the protected `photo` or `audio` URL when it contains that media. The hosted sample doors release November 25–30. The 24 production doors release December 1–24. Each scheduled release happens at midnight in `Europe/Rome`, and earlier doors stay open. The local preview makes its packaged gifts available immediately.
+Calendar, gift, and media routes require the session cookie. A released gift provides a protected URL for each photo, audio file, or video it contains. The hosted sample doors release November 25–30. The 24 production doors release December 1–24. Each scheduled release happens at midnight in `Europe/Rome`, and earlier doors stay open. The local preview makes its packaged gifts available immediately.
 
 The hosted sample sets `CALENDAR_SCHEDULE` to `demo`, the final calendar uses `production`, and local Wrangler uses `preview`. Each deployment supplies separate `CALENDAR_PASSPHRASE` and `SESSION_SIGNING_KEY` secrets. Generate each signing key from at least 32 random bytes. A `SIGN_IN_LIMITER` binding allows five sign-in submissions per client IP per minute per Cloudflare location. Use a distinct limiter namespace for each deployment. Keep Worker-first asset routing enabled to protect the internal `/_gifts/` directory.

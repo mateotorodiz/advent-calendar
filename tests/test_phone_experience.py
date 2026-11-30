@@ -116,6 +116,20 @@ def test_local_preview_shows_real_gift_dates_and_all_boxes(phone, preview_worker
     phone.get_by_role("button", name=f"Door {count},").tap()
     expect(phone.get_by_role("heading", name=f"December {count}", exact=True)).to_be_visible()
     expect(phone.get_by_text(f"Preview gift {count}")).to_be_visible()
+    link = phone.get_by_role("link", name="Gingerbread recipe")
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", "https://example.com/recipe")
+    expect(link).to_have_attribute("target", "_blank")
+    video = phone.locator("video[controls][playsinline]")
+    if phone.evaluate("""document.createElement('video').canPlayType('video/mp4; codecs="avc1.42c015"')"""):
+        expect(video).to_be_visible()
+        phone.wait_for_function("document.querySelector('video')?.videoWidth > 0")
+        video.evaluate("element => element.play()")
+        phone.wait_for_function("document.querySelector('video')?.currentTime > 0")
+    else:
+        expect(phone.get_by_text("The video couldn’t load.")).to_be_visible()
+    phone.get_by_role("link", name="Back to calendar").click()
+    expect(video).to_have_count(0)
 
 
 def test_demo_shelf_shows_shuffled_boxes_and_highlights_today(phone, browser_worker_url):

@@ -155,9 +155,11 @@ def test_demo_has_no_seventh_gift_and_earlier_doors_stay_open(client):
 
 def test_local_preview_opens_only_the_packaged_doors(preview_worker):
     url, count = preview_worker
+    video = f"/api/doors/{count}/video"
     with httpx.Client(base_url=url, verify=False, trust_env=False) as client:
         assert client.get("/").status_code == 200
         assert client.get("/api/doors/1").status_code == 401
+        assert client.get(video, headers={"Range": "bytes=4-7"}).status_code == 401
         assert client.get("/_gifts/manifest.json").status_code == 404
         assert sign_in(client).status_code == 204
         doors = client.get("/api/calendar").json()["doors"]
@@ -165,11 +167,23 @@ def test_local_preview_opens_only_the_packaged_doors(preview_worker):
             (day, f"2026-12-{day:02}", day <= count) for day in range(1, 25)
         ]
         assert client.get(f"/api/doors/{count}").json() == {
-            "day": count, "gift": {"note": f"Preview gift {count}"},
+            "day": count,
+            "gift": {
+                "note": f"Preview gift {count}",
+                "link": {"url": "https://example.com/recipe", "label": "Gingerbread recipe"},
+                "video": video,
+            },
         }
+        assert client.get(f"/_gifts/{count}/video.mp4").status_code == 404
+        partial = client.get(video, headers={"Range": "bytes=4-7"})
+        assert partial.status_code == 206
+        assert partial.headers["content-type"] == "video/mp4"
+        assert partial.headers["cache-control"] == "private, no-store"
+        assert partial.content == b"ftyp"
         if count == 6:
             assert client.get("/api/doors/7").status_code == 403
             assert client.get("/api/doors/24/audio").status_code == 403
+            assert client.get("/api/doors/24/video").status_code == 403
 
 
 @pytest.mark.parametrize(

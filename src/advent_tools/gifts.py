@@ -3,15 +3,19 @@ import json
 from pathlib import Path, PureWindowsPath
 import shutil
 from tempfile import TemporaryDirectory
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
-    BaseModel, ConfigDict, HttpUrl, StrictInt, TypeAdapter, ValidationError,
-    field_validator, model_validator,
+    AfterValidator, BaseModel, ConfigDict, HttpUrl, StrictInt, StringConstraints,
+    TypeAdapter, ValidationError, model_validator,
 )
 
 
-MEDIA_FORMATS = {"photo": {".jpg", ".jpeg", ".png", ".webp"}, "audio": {".mp3", ".m4a", ".wav"}}
+MEDIA_FORMATS = {
+    "photo": {".jpg", ".jpeg", ".png", ".webp"},
+    "audio": {".mp3", ".m4a", ".wav"},
+    "video": {".mp4"},
+}
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 SIX_DAY_COUNT = 6
 PRODUCTION_DAY_COUNT = 24
@@ -22,27 +26,40 @@ class PackageError(ValueError):
     pass
 
 
+def require_https_link(url: HttpUrl) -> HttpUrl:
+    if url.scheme != "https" or url.username is not None or url.password is not None:
+        raise ValueError("use an HTTPS link without login credentials")
+    return url
+
+
+HttpsLinkUrl = Annotated[HttpUrl, AfterValidator(require_https_link)]
+
+
+class GiftLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: HttpsLinkUrl
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class Gift(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     day: StrictInt
     note: str | None = None
     joke: str | None = None
-    song: HttpUrl | None = None
+    song: HttpsLinkUrl | None = None
+    link: GiftLink | None = None
     photo: str | None = None
     audio: str | None = None
-
-    @field_validator("song")
-    @classmethod
-    def require_public_song_link(cls, song: HttpUrl | None) -> HttpUrl | None:
-        if song and (song.scheme != "https" or song.username or song.password):
-            raise ValueError("use an HTTPS song link without login credentials")
-        return song
+    video: str | None = None
 
     @model_validator(mode="after")
     def require_content(self) -> Self:
-        if not any((self.note, self.joke, self.song, self.photo, self.audio)):
-            raise ValueError("add at least one note, joke, song, photo, or audio file")
+        if self.song is not None and self.link is not None:
+            raise ValueError("use either song or link for a gift")
+        if not any((self.note, self.joke, self.song, self.link, self.photo, self.audio, self.video)):
+            raise ValueError("add at least one note, joke, link, photo, audio, or video file")
         return self
 
 
@@ -112,7 +129,9 @@ def package_gifts(mode: str, project: Path, *, all_days: bool = False) -> Path:
     manifest = {}
     files = {}
     for gift in gifts:
-        entry = gift.model_dump(mode="json", include={"note", "joke", "song"}, exclude_none=True)
+        entry = gift.model_dump(mode="json", include={"note", "joke", "link"}, exclude_none=True)
+        if gift.song is not None:
+            entry["link"] = {"url": str(gift.song), "label": "Listen to the song"}
         for kind in MEDIA_FORMATS:
             value = getattr(gift, kind)
             if value:

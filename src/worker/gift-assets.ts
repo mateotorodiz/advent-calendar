@@ -2,20 +2,21 @@ export interface AssetBinding {
   fetch(request: Request): Promise<Response>;
 }
 
-export type MediaKind = "photo" | "audio";
+export type MediaKind = "photo" | "audio" | "video";
 
 interface Gift {
   note?: string;
   joke?: string;
-  song?: string;
+  link?: { url: string; label: string };
   photo?: string;
   audio?: string;
+  video?: string;
 }
 
 const mediaTypes = new Map([
   ["photo.jpg", "image/jpeg"], ["photo.jpeg", "image/jpeg"], ["photo.png", "image/png"],
   ["photo.webp", "image/webp"], ["audio.mp3", "audio/mpeg"], ["audio.m4a", "audio/mp4"],
-  ["audio.wav", "audio/wav"],
+  ["audio.wav", "audio/wav"], ["video.mp4", "video/mp4"],
 ]);
 
 export const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -27,11 +28,12 @@ export async function loadManifest(assets: AssetBinding, url: URL): Promise<Reco
 }
 
 export function publicGift(gift: Gift, day: number) {
-  const { note, joke, song, photo, audio } = gift;
+  const { note, joke, link, photo, audio, video } = gift;
   return {
-    note, joke, song,
+    note, joke, link,
     photo: photo ? `/api/doors/${day}/photo` : undefined,
     audio: audio ? `/api/doors/${day}/audio` : undefined,
+    video: video ? `/api/doors/${day}/video` : undefined,
   };
 }
 
